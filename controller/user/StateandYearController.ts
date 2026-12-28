@@ -174,39 +174,65 @@ paper.view = Number(paper?.view) +1
 }
 }
 
-export const getPaper = async ( req: Request,res: Response,next: NextFunction)=>{
+export const getPaper = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+) => {
   try {
-    const {page=1,state,year} = req.query
-const limit = 20;
-const  skip = limit * (Number(page)-1);
+    const page = Math.max(1, Number(req.query.page) || 1);
+    const limit = 18;
+    const skip = limit * (page - 1);
 
-const filter: any = {};
- if (state) {
+    const { state, year, search } = req.query;
+
+    const filter: any = {};
+
+    if (state) {
       filter.state = state;
     }
-if (year) {
-      filter.year = year;
+
+    if (year) {
+      filter.year = Number(year);
     }
 
-       const total = await Paper.countDocuments(filter);
+    // Search by title or description
+    if (search && typeof search === "string") {
+      filter.$or = [
+        { title: { $regex: search, $options: "i" } },
+        { description: { $regex: search, $options: "i" } }
+      ];
+    }
 
-       const papers = await Paper.find(filter)
-      .skip(skip)
-      .limit(limit)
-      .sort({ createdAt: -1 }).select(" -images ").populate("agency state year");;
+    const [total, papers] = await Promise.all([
+      Paper.countDocuments(filter),
 
-       res.status(200).json({
+      Paper.find(filter)
+        .select("-images")
+        .populate("agency state year")
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit)
+        .lean()
+    ]);
+
+    const totalPages = Math.ceil(total / limit);
+
+    return res.status(200).json({
       success: true,
-      page: Number(page),
+      page,
+      limit,
       total,
-      totalPages: Math.ceil(total / limit),
+      totalPages,
+      hasNextPage: page < totalPages,
+      hasPrevPage: page > 1,
       papers
     });
 
   } catch (error) {
-    next(error)
+    next(error);
   }
-}
+};
 
 
 
@@ -229,7 +255,7 @@ export const getTopViewNotes= async (
 
 const notes = await Notes.find()
   .sort({ views: -1 })
-  .limit(10).populate("user","name ");
+  .limit(10).populate("user","name ").select("-imgs");
   
     await redisClient.set(key, JSON.stringify(notes),{
       EX:60*60
@@ -252,7 +278,11 @@ try {
   
 const notesId = req.params.id;
 
-const notes = await Notes.findById(notesId).populate("user","name  about image contactlinks");
+const notes = await Notes.findByIdAndUpdate(
+  notesId,
+  { $inc: { view: 1 } },
+  { new: true }
+).populate("user","username name  about image contactlinks");
 
 if(!notes){
 return res.status(404).json({success:false,message:"notes not found"})
@@ -416,8 +446,8 @@ export const getViewNotes= async (
 
     
 
-const notes = await Notes.find().skip(skip)
-      .limit(limit)
+const notes = await Notes.find(filter).skip(skip)
+      .limit(limit).select("-imgs")
   .sort({ views: -1 })
   .populate("user","name ");
   

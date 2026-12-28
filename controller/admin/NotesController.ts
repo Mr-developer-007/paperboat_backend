@@ -135,8 +135,8 @@ export const CreateNotes =async( req: Request,res: Response,next: NextFunction)=
 
    try {
         let thumbnail = ""; 
-       let pdflink= ""
-    const {title,user} = req.body
+         let images: string[] = [];
+    const {title,user,} = req.body
 if(!title || !user){
   return res.status(200).json({success:false,message:"title and user Required"})
 }
@@ -146,7 +146,7 @@ if(!title || !user){
     if(!notesUser){
       return res.status(404).json({success:false,message:"user not found"})
     }
-    if(!files.thumbnail.length || !files.pdffile.length ){
+    if(!files.thumbnail.length || !files.images.length ){
 return res.status(404).json({success:false,message:"thumbnail and PDF require"})
     }
 
@@ -164,28 +164,30 @@ await UploadR2Image(filename,webpBuffer)
       thumbnail =  `${process.env.R2_PUBLIC_URL}/${filename}`;
            }
 
-               if(files.pdffile || files.pdffile.length > 0){
+      
 
-      const pdfFile = files.pdffile[0];
- if (pdfFile.mimetype !== "application/pdf") {
-        return res.status(400).json({
-          success: false,
-          message: "Only PDF files are allowed",
-        });
+
+
+
+         if (files?.images && files.images.length > 0) {
+        images = await Promise.all(
+          files.images.map(async (file: any) => {
+            const webpBuffer = await sharp(file.buffer)
+              .webp({
+                quality: 80,
+              })
+              .toBuffer();
+      
+            const filename = `notes-img/${crypto.randomUUID()}.webp`;
+      
+            await UploadR2Image(filename, webpBuffer);
+      
+            return `${process.env.R2_PUBLIC_URL}/${filename}`;
+          })
+        );
       }
-        const filename = `notes-pdf/${crypto.randomUUID()}.pdf`;
 
-      await UploadR2PDF(
-        filename,
-        pdfFile.buffer
-      );
-
-      pdflink = `${process.env.R2_PUBLIC_URL}/${filename}`;
-
-
-           }
-
-const note = await Notes.create({title,user,pdflink,thumbnail})
+const note = await Notes.create({title,user,imgs:images,thumbnail})
 
 note.populate("user","name,image")
 
@@ -193,23 +195,63 @@ note.populate("user","name,image")
 return res.status(201).json({success:true,message:"Notes Added",note})
 
   } catch (error) {
+    console.log(error)
     next(error)
   }
 }
 
 
-export const getNotes = async ( req: Request,res: Response,next: NextFunction)=>{
 
-try {
-const notes =  await Notes.find().populate("user","name,image")
-  
-return res.status(200).json({success:true,notes})
+export const getNotes = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+) => {
+  try {
+    const page = Math.max(1, Number(req.query.page) || 1);
+    const limit = Math.max(1, Math.min(100, Number(req.query.limit) || 10));
+    const search = (req.query.search as string) || "";
 
-} catch (error) {
-  next(error)
-}
+    const skip = (page - 1) * limit;
 
-}
+    // Search by title
+    const filter: any = {};
+
+    if (search.trim()) {
+      filter.title = {
+        $regex: search.trim(),
+        $options: "i",
+      };
+    }
+
+    const [notes, totalNotes] = await Promise.all([
+      Notes.find(filter)
+        .populate("user", "name image")
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit),
+
+      Notes.countDocuments(filter),
+    ]);
+
+    return res.status(200).json({
+      success: true,
+      notes,
+      pagination: {
+        totalNotes,
+        currentPage: page,
+        totalPages: Math.ceil(totalNotes / limit),
+        limit,
+        hasNextPage: page < Math.ceil(totalNotes / limit),
+        hasPrevPage: page > 1,
+      },
+    });
+
+  } catch (error) {
+    next(error);
+  }
+};
+
 
 export const DeleteNotes = async (req: Request,res: Response,next: NextFunction)=>{
 try {
@@ -224,9 +266,10 @@ if(!note){
 if(note.thumbnail){
    await DeleteR2Image(note.thumbnail)
 }
-if(note.pdflink){
-   await DeleteR2Image(note.pdflink)
-
+if (note.imgs?.length > 0) {
+  await Promise.all(
+    note.imgs.map((img) => DeleteR2Image(img))
+  );
 }
 
 await note.deleteOne()
@@ -239,85 +282,114 @@ return res.status(200).json({success:true,message:"Notes deleted"})
 }
 
 
-export const upDateNotes =async (req: Request,res: Response,next: NextFunction)=>{
+
+export const upDateNotes = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+) => {
   try {
+    const files: any = req.files;
 
-const files: any = req.files;
-  let thumbnail = ""; 
-       let pdflink= ""
-const notesId = req.params.id;
-const {title,user} = req.body
-if(!title || !user){
-  return res.status(404).json({success:false,message:"title and user required"})
-}
+    let thumbnail = "";
+    let newImages: string[] = [];
+
+    const notesId = req.params.id;
+    const { title, user, deleteimage } = req.body;
+
+    if (!title || !user) {
+      return res.status(400).json({
+        success: false,
+        message: "title and user required",
+      });
+    }
+
+    const note = await Notes.findById(notesId);
+
+    if (!note) {
+      return res.status(404).json({
+        success: false,
+        message: "Notes not Found",
+      });
+    }
 
 
-const note = await Notes.findById(notesId);
-if(!note){
-  return res.status(404).json({success:false,message:"Notes not Found"})
-}
+    if (files?.thumbnail?.length > 0) {
+      const webpBuffer = await sharp(files.thumbnail[0].buffer)
+        .webp({ quality: 80 })
+        .toBuffer();
 
+      const filename = `notes-thumb/${crypto.randomUUID()}.webp`;
 
+      await UploadR2Image(filename, webpBuffer);
 
- if(files?.thumbnail || files?.thumbnail?.length > 0){
-const webpBuffer = await sharp(files.thumbnail[0].buffer)
-         .webp({
-           quality: 80,
-         })
-         .toBuffer();
+      thumbnail = `${process.env.R2_PUBLIC_URL}/${filename}`;
+    }
 
-const filename = `notes-thumb/${crypto.randomUUID()}.webp`;
+    // Upload new images
+    if (files?.images?.length > 0) {
+      newImages = await Promise.all(
+        files.images.map(async (file: any) => {
+          const webpBuffer = await sharp(file.buffer)
+            .webp({ quality: 80 })
+            .toBuffer();
 
-await UploadR2Image(filename,webpBuffer)
-      thumbnail =  `${process.env.R2_PUBLIC_URL}/${filename}`;
-           }
+          const filename = `notes-img/${crypto.randomUUID()}.webp`;
 
-               if(files?.pdffile || files?.pdffile?.length > 0){
+          await UploadR2Image(filename, webpBuffer);
 
-      const pdfFile = files.pdffile[0];
- if (pdfFile.mimetype !== "application/pdf") {
-        return res.status(400).json({
-          success: false,
-          message: "Only PDF files are allowed",
-        });
+          return `${process.env.R2_PUBLIC_URL}/${filename}`;
+        })
+      );
+    }
+
+    // Delete old thumbnail and update
+    if (thumbnail) {
+      const oldThumbnail = note.thumbnail;
+
+      note.thumbnail = thumbnail;
+
+      if (oldThumbnail) {
+        await DeleteR2Image(oldThumbnail);
       }
-        const filename = `notes-pdf/${crypto.randomUUID()}.pdf`;
+    }
 
-      await UploadR2PDF(
-        filename,
-        pdfFile.buffer
+    // Parse deleted images safely
+    const deleteimageArray: string[] = deleteimage
+      ? JSON.parse(deleteimage)
+      : [];
+
+    // Delete selected old images
+    if (deleteimageArray.length > 0) {
+      await Promise.all(
+        deleteimageArray.map((img: string) => DeleteR2Image(img))
       );
 
-      pdflink = `${process.env.R2_PUBLIC_URL}/${filename}`;
+      note.imgs = note.imgs.filter(
+        (img) => !deleteimageArray.includes(img)
+      );
+    }
 
+    // Add new images
+    note.imgs = [...note.imgs, ...newImages];
 
-           }
+    // Update details
+    note.title = title;
+    note.user = user;
 
+    await note.save();
 
-if(thumbnail){
-await DeleteR2Image(note.thumbnail)
+    return res.status(200).json({
+      success: true,
+      message: "Notes updated successfully",
+      note,
+    });
 
-note.thumbnail=thumbnail
-}
-
-if(pdflink){
-await DeleteR2Image(note.pdflink)
-
-note.pdflink=pdflink
-}
-
-
-note.title=title
-note.user=user
-
-await note.save()
-
- return res.status(200).json({success:true,message:"user updated",note})
-    
   } catch (error) {
-    next(error)
+    next(error);
   }
-}
+};
+
 
 
 

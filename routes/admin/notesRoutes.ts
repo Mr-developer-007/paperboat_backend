@@ -11,11 +11,11 @@ route.get("/users/get",getNotesUser)
 route.get("/user/get/:id",getNoteUser)
 route.delete("/user/:id",DeleteUser)
 
-route.post("/create",multerupload.fields([{name:"thumbnail",maxCount:1},{name:"pdffile",maxCount:1}]),CreateNotes)
+route.post("/create",multerupload.fields([{name:"thumbnail",maxCount:1},{name:"images",maxCount:30}]),CreateNotes)
 route.get("/get",getNotes)
 route.delete("/delete/:id",DeleteNotes)
 
-route.put("/update/:id",multerupload.fields([{name:"thumbnail",maxCount:1},{name:"pdffile",maxCount:1}]),upDateNotes)
+route.put("/update/:id",multerupload.fields([{name:"thumbnail",maxCount:1},{name:"images",maxCount:30}]),upDateNotes)
 
 
 

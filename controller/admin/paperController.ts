@@ -10,7 +10,7 @@ export const createPaper = async (req: Request, res: Response, next: NextFunctio
   try {
     const { name, agency, year, state, description } = req.body;
     const files: any = req.files;
-
+ 
     let thumbnail = ""; 
     let images: string[] = [];
 
@@ -25,6 +25,7 @@ const filename = `paper/${crypto.randomUUID()}.webp`;
 await UploadR2Image(filename,webpBuffer)
       thumbnail =  `${process.env.R2_PUBLIC_URL}/${filename}`;
     }
+
 
    if (files?.images && files.images.length > 0) {
   images = await Promise.all(
@@ -184,10 +185,6 @@ export const editPaper = async (
       paper.description = description.trim();
     }
 
-    // =========================
-    // Upload New Thumbnail
-    // =========================
-
     let newthumbnail = "";
 
     if (files?.newthumbnail?.length > 0) {
@@ -206,9 +203,7 @@ export const editPaper = async (
       newthumbnail = `${process.env.R2_PUBLIC_URL}/${filename}`;
     }
 
-    // ========================= 
-    // Delete Selected Images
-    // =========================
+
 
     if (deleteimage?.length > 0) {
       for (const img of deleteimage) {
@@ -224,9 +219,7 @@ export const editPaper = async (
       );
     }
 
-    // =========================
-    // Replace Thumbnail
-    // =========================
+
 
     if (newthumbnail) {
       try {
@@ -238,9 +231,7 @@ export const editPaper = async (
       paper.thumbnail = newthumbnail;
     }
 
-    // =========================
-    // Upload New Images
-    // =========================
+
 
     let images: string[] = [];
 
