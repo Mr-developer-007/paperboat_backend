@@ -502,7 +502,7 @@ export const FormPageSubmit =async (req: Request,res: Response, next: NextFuncti
       const {name,email,subject,message} = req.body
 
 
-      if(!name.trim()  || !email.trim()  || !subject.trim()  || message.trim() ){
+      if(!name.trim()  || !email.trim()  || !subject.trim()  || !message.trim() ){
 
 return res.status(400).json({
         success: false,

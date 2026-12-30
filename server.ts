@@ -11,6 +11,7 @@ import paperRoutes from "./routes/admin/paperRoutes"
 import editorRoutes from "./routes/admin/editorRoutes"
 import authRoutes from "./routes/admin/authRoutes"
 import  notesRoutes from "./routes/admin/notesRoutes"
+import  contactRoutes from "./routes/admin/contactRoutes"
 
 
 
@@ -30,7 +31,7 @@ const app = express()
 app.use(cookieParser())
 app.use(cors({
     origin:[process.env.FRONTEND_URL!],
-    methods:["GET","POST","PUT","DELETE"],
+    methods:["GET","POST","PUT","DELETE","PATCH"],
     credentials:true
 }))
 app.use("/uploads", express.static("uploads"));
@@ -59,6 +60,8 @@ app.use("/api/v1/admin/paper",AdminVerify as any,paperRoutes);
 app.use("/api/v1/admin/editor",AdminVerify as any,editorRoutes);
 
 app.use("/api/v1/admin/notes",AdminVerify as any,notesRoutes)
+app.use("/api/v1/admin/contact",AdminVerify as any,contactRoutes)
+
 
 
 
