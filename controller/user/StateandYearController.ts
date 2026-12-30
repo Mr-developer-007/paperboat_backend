@@ -8,6 +8,7 @@ import Notes from "../../model/notesSchema";
 import Article from "../../model/articleModel";
 import { title } from "process";
 import Editor from "../../model/editorModel";
+import { Contact } from "../../model/ContactModel";
 
 
 export const getYears = async (
@@ -193,7 +194,7 @@ export const getPaper = async (
     }
 
     if (year) {
-      filter.year = Number(year);
+      filter.year = year;
     }
 
     // Search by title or description
@@ -487,6 +488,50 @@ const articles = await Article.find({
     return res.status(200).json({success:true,editor,articles});
 
 
+
+  } catch (error) {
+    next(error)
+  }
+}
+
+
+
+export const FormPageSubmit =async (req: Request,res: Response, next: NextFunction)=>{
+  try {
+
+      const {name,email,subject,message} = req.body
+
+
+      if(!name.trim()  || !email.trim()  || !subject.trim()  || message.trim() ){
+
+return res.status(400).json({
+        success: false,
+        message: "All details are required",
+      });
+    
+    }
+
+
+     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+    if (!emailRegex.test(email.trim())) {
+      return res.status(400).json({
+        success: false,
+        message: "Please enter a valid email address",
+      });
+    }
+
+       await Contact.create({
+      name: name.trim(),
+      email: email.trim().toLowerCase(),
+      subject: subject.trim(),
+      message: message.trim(),
+    });
+
+    return res.status(201).json({
+      success: true,
+      message: "Message sent successfully",
+    });
 
   } catch (error) {
     next(error)
