@@ -9,6 +9,7 @@ import Article from "../../model/articleModel";
 import { title } from "process";
 import Editor from "../../model/editorModel";
 import { Contact } from "../../model/ContactModel";
+import { QandA } from "../../model/Questions.model";
 
 
 export const getYears = async (
@@ -338,6 +339,50 @@ const articles = await Article.find({ status:"published"})
     next(error);
   }
 };
+
+
+
+
+
+export const getallQuestion = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+) => { 
+  try {
+    const key = "allQuestion";
+
+    const saved = await redisClient.get(key);
+    if (saved) {
+      return res.json({
+        success: true,
+        questions: JSON.parse(saved),
+      });
+    }
+
+const questions = await QandA.find()
+
+
+
+
+    await redisClient.set(key, JSON.stringify(questions),{
+      EX:60*60*10
+    });
+
+    res.json({
+      success: true,
+      questions,
+    });
+
+  } catch (error) {
+    next(error);
+  }
+};
+
+
+
+
+
 
 
 export const getFullArticle = async ( req: Request,res: Response,next: NextFunction)=>{

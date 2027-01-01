@@ -1,5 +1,5 @@
 import express from "express";
-import { FormPageSubmit, getArticles, GetEditor, getExams, getFullArticle, getfullpaper, getPaper, getPdfLink, getStates, getTopViewArticles, getTopViewNotes, getTopViewPaper, getViewNotes, getYears } from "../../controller/user/StateandYearController";
+import { FormPageSubmit, getallQuestion, getArticles, GetEditor, getExams, getFullArticle, getfullpaper, getPaper, getPdfLink, getStates, getTopViewArticles, getTopViewNotes, getTopViewPaper, getViewNotes, getYears } from "../../controller/user/StateandYearController";
 const route = express.Router();
 
 route.get("/year",getYears)
@@ -22,9 +22,10 @@ route.get("/papers",getPaper)
  route.get("/article/:slug",getFullArticle)
 
 route.get("/articles",getArticles)
+route.get("/allquestions",getallQuestion)
 
 
-
+// 
 route.get("/editor/:username",GetEditor)
 
 
